@@ -7,6 +7,7 @@ if not Path(__file__).with_name("shop.db").exists():
 
     build()
 from analysis import run
+from diagnosis import report, respond
 from routing import live
 import getpass
 
@@ -30,6 +31,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         file = {
             "/": "index.html",
+            "/explore": "explore.html",
             "/research": "delivery.html",
             "/monthly": "monthly.html",
         }.get(self.path)
@@ -52,7 +54,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if (
-            self.path != "/ask"
+            self.path not in ("/ask","/diagnose")
             or self.headers.get("Host") != address
             or self.headers.get("X-Session") != token
         ):
@@ -62,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < n < 4096:
                 raise ValueError()
             data = json.loads(self.rfile.read(n))
-            z = run(data["q"], data.get("state"), planner)
+            z = (report(data["m"],data.get("c"),data.get("s")) if self.path=="/diagnose" else respond(data["q"],data.get("state"),run,planner))
         except Exception:
             z = dict(
                 text="无法完成核对。请清空对话并重新指定月份和单个指标。",
