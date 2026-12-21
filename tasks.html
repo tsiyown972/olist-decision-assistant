@@ -1,0 +1,88 @@
+<!doctype html><html lang=zh><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Olist · 任务中心</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#152e43;font:15px/1.65 "Microsoft YaHei",sans-serif}
+nav{background:#112e43;color:white;padding:17px 5%;display:flex;gap:26px}a{color:inherit;text-decoration:none}nav b{margin-right:auto;letter-spacing:2px}
+main{max-width:1240px;margin:auto;padding:24px}h1,h2,p{margin:0 0 12px}h1{font-size:28px}h2{font-size:19px}
+section,aside,article,dialog{background:white;border:1px solid #dce5ed;border-radius:12px;padding:20px}
+section{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+select,button,textarea{font:inherit;border-radius:7px;border:1px solid #cad6df;padding:8px 14px;color:inherit;background:white}button,summary{cursor:pointer}
+button:hover,button.on{background:#e1f4ef;color:#006f61}button.go{background:#087768;color:white;border-color:#087768}button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:280px 1fr;gap:18px}article{min-width:0}aside button{display:block;text-align:left;width:100%;margin:9px 0}small{color:#587086}em{font-style:normal;float:right;color:#087768}progress{width:100%;accent-color:#087768;height:13px}
+summary{padding:11px 0}details{border-bottom:1px solid #e4ebef}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f7fa;padding:14px;font:14px/1.7 Consolas,"Microsoft YaHei",sans-serif}
+#preview{white-space:pre-wrap;line-height:1.7;background:#f4faf8;padding:18px;border-left:3px solid #087768}#actions{margin:16px 0;display:flex;gap:10px}
+dialog{width:min(520px,95vw)}dialog::backdrop{background:#102a4270}textarea{width:100%;margin-bottom:12px}
+@media(max-width:800px){.grid{display:block}aside{max-height:235px;overflow:auto;margin-bottom:12px}main{padding:12px}nav{gap:10px;font-size:13px}}
+</style>
+<nav><b>OLIST　经营分析</b><a href="/">问答</a><a href="/explore">交叉分析</a><a href="/monthly">月度看板</a></nav>
+<main><h1>任务中心</h1>
+<section><b>销售额环比分析</b><small>本地规则生成计划 · 全平台，自动选取重点品类和州</small>
+<input id=q maxlength=180 style="padding:12px;flex:1 1 350px;border:1px solid #cad6df;border-radius:7px;font:inherit" value="2018年6月销售额为什么下降？"><button id=plan class=go>生成计划</button>
+<div id=edit style="width:100%" hidden></div></section>
+<section>快捷分析　下单月份<select id=m></select>分析范围<select id=mode><option value=full>完整复盘 · 6 步</option><option value=basic>订单量与客单价 · 2 步</option><option value=region>品类与地区 · 4 步</option></select><button id=create class=go>开始分析</button><small>本地数据库 · 不调用付费模型</small></section>
+<p id=msg role=alert></p><div class=grid><aside><h2>历史任务</h2><div id=list></div></aside>
+<article><div id=info>选择月份，开始第一次复盘。</div><div id=steps></div><div id=actions></div><div id=preview hidden></div><div id=log></div></article></div></main>
+<dialog><h2 id=title></h2><p id=hint></p><textarea maxlength=200 placeholder="填写复核意见（选填）"></textarea><button id=ok class=go>确认</button> <button id=cancel>取消</button></dialog>
+<script>
+const $=s=>document.querySelector(s),labels={sales:'查询两月销售额',split:'拆解订单量与客单价',categories:'按品类比较',states:'查看品类下各州变化',verify:'独立核对交叉金额',buyers:'比较买家分组'},statusMap={approved:'已批准',pending:'待审批',failed:'失败',running:'执行中',paused:'已中断',rejected:'已拒绝'},modes={custom:'自选复盘',full:'完整复盘',basic:'订单量与客单价',region:'品类与地区'}
+let id='',last='',target,timer
+async function api(op,p={}){
+let r=await fetch('/jobs',{method:'POST',headers:{'X-Session':'SESSION_TOKEN','Content-Type':'application/json'},body:JSON.stringify({op,...p})})
+let x=await r.json();if(x.error||!r.ok)throw Error(x.error||'服务异常');return x}
+function add(parent,tag,text,fn){let e=document.createElement(tag);e.textContent=text;if(fn)e.onclick=fn;parent.append(e);return e}
+async function act(op,p){try{$('#msg').textContent='';let r=await api(op,p);id=r.id;await refresh()}catch(e){$('#msg').textContent=e.message}}
+async function refresh(){clearTimeout(timer);try{
+let {rows,months}=await api('read');if(!$('#m').length){months.forEach(m=>$('#m').add(new Option(m,m)));$('#m').value='2018-06'}
+$('#create').disabled=rows.some(d=>d.status=='running')
+let d=rows.find(r=>r.id==id)||rows.find(r=>r.status=='pending')||rows[0];if(!d)return;id=d.id
+let key=id+JSON.stringify(rows.map(r=>[r.id,r.status,r.events.length]));if(last===key)return;last=key
+$('#list').replaceChildren();for(let r of rows){let b=add($('#list'),'button','',()=>{id=r.id;refresh()});b.className=r.id==id?'on':'';add(b,'em',statusMap[r.status]);add(b,'b',r.month);add(b,'div',modes[r.mode]);add(b,'small',r.id)}
+let r=d.results,keys=d.tools||Object.keys(labels).filter(k=>d.mode=='full'||(d.mode=='basic'?['sales','split'].includes(k):!['split','buyers'].includes(k)))
+let count=Object.keys(r).length;let info=$('#info');info.replaceChildren();add(info,'em',statusMap[d.status]+' · '+count+'/'+keys.length);add(info,'h2',d.month+'　'+modes[d.mode]);if(d.question){add(info,'p',d.question);add(info,'small','原计划　'+d.suggested.map(k=>labels[k]).join(' → '));add(info,'p','实际选择　'+d.tools.map(k=>labels[k]).join(' → '))}let bar=add(info,'progress','');bar.max=keys.length;bar.value=count
+add(info,'small','展开查看 MCP 参数和结果。金额原值为分，报告换算为巴西雷亚尔。')
+$('#steps').replaceChildren();keys.forEach((k,j)=>{let box=add($('#steps'),'details','');let done=k in r;add(box,'summary',(done?'✓ ':j==count&&d.status=='running'?'执行中　':'待执行　')+labels[k]+'  ·  '+k)
+let a={month:d.month};if(['states','verify'].includes(k))a.category=r.categories?.[0][0];if(k=='verify')a.state=r.states?.[0][0]
+add(box,'pre','输入 '+JSON.stringify(a)+'\n'+({sales:'月份、销售额、订单数、买家数',split:'volume 为订单量贡献，ticket 为客单价贡献',buyers:'人数、上月金额、本月金额',verify:'delta 为交叉变化，verified 为核对结果'}[k]||'名称、上月金额、本月金额、变化额')+'\n'+(done?JSON.stringify(r[k],null,2):'等待执行'))})
+let actions=$('#actions');actions.replaceChildren();let btn=(name,fn)=>add(actions,'button',name,fn)
+$('#preview').hidden=!d.preview;$('#preview').textContent=(d.preview||'').replace(/^# /,'')
+if(d.status=='pending')for(let op of ['approve','reject'])btn(op=='approve'?'批准并导出':'拒绝导出',()=>{target={op,id:d.id,preview:d.preview};$('#title').textContent=d.month+' · '+(op=='approve'?'确认导出报告？':'确认拒绝导出？');$('#hint').textContent=op=='approve'?'报告将保存到本机 runs 文件夹。':'任务将结束，保留分析记录。';$('textarea').value='';$('dialog').showModal()}).className=op=='approve'?'go':''
+if(['failed','paused'].includes(d.status)){add(actions,'small',d.events.at(-1)[1]);btn('继续执行',()=>act('resume',{id:d.id}))}
+if(d.status=='approved')btn('下载报告',async()=>{try{let x=await api('download',{id:d.id});let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x.md]));a.download=d.month+'-'+d.id+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}catch(e){$('#msg').textContent=e.message}}).className='go'
+if(d.status=='approved')add(actions,'small','已保存到 runs/'+d.id+'.md')
+let log=$('#log');log.replaceChildren();if(d.reason)add(log,'p','复核意见　'+d.reason);let box=add(log,'details','');add(box,'summary','操作记录 · '+d.id);for(let [time,step] of d.events)add(box,'div',time.slice(0,19).replace('T',' ')+'　'+(labels[step]||step))
+}catch(e){$('#msg').textContent='连接失败，请检查服务并刷新。'+e.message}finally{timer=setTimeout(refresh,$('#create').disabled?350:3500)}}
+const q=$('#q'),edit=$('#edit')
+q.value=sessionStorage.getItem('olistQ')||q.value;sessionStorage.removeItem('olistQ')
+q.oninput=()=>edit.hidden=true
+q.onkeydown=e=>{if(e.key==='Enter')$('#plan').click()}
+$('#plan').onclick=async()=>{
+ let question=q.value.trim();edit.hidden=true;$('#msg').textContent=''
+ try{
+ let p=await api('plan',{question});if(question!==q.value.trim())return
+ edit.replaceChildren();edit.hidden=false
+ add(edit,'b',p.month+' 与上月比较　');let boxes={}
+ for(let k of ['sales','split','categories','states','buyers']){
+ let l=add(edit,'label','');l.style.marginRight='14px'
+ let c=boxes[k]=add(l,'input','');c.type='checkbox';c.checked=p.tools.includes(k);c.disabled=k==='sales';c.id='pick-'+k
+ l.append(k==='states'?'按州分析并核对金额':labels[k])
+ }
+ let line=add(edit,'p',''),keys
+ function sync(){
+ if(boxes.states.checked)boxes.categories.checked=true
+ boxes.categories.disabled=boxes.states.checked
+ keys=Object.keys(labels).filter(k=>boxes[k==='verify'?'states':k].checked)
+ line.textContent=keys.length+' 步　'+keys.map(k=>labels[k]).join(' → ')
+ }
+ edit.onchange=sync;sync()
+ let go=add(edit,'button','确认执行',async()=>{
+ go.disabled=true
+ try{let x=await api('create',{mode:'custom',question,month:p.month,tools:keys});id=x.id;edit.hidden=true;$('#msg').textContent='';await refresh()}
+ catch(e){$('#msg').textContent=e.message}finally{go.disabled=false}
+ });go.className='go'
+ add(edit,'small','　执行后先生成草稿，审批通过才保存报告。')
+ }catch(e){$('#msg').textContent=e.message}
+}
+$('#create').onclick=()=>act('create',{month:$('#m').value,mode:$('#mode').value})
+$('#cancel').onclick=()=>$('dialog').close()
+$('#ok').onclick=()=>{$('dialog').close();act(target.op,{...target,reason:$('textarea').value})}
+refresh()
+</script></html>
