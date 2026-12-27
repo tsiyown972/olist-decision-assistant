@@ -1,6 +1,22 @@
-# Olist 电商经营分析
+# Olist 电商订单履约与经营分析
 
-查询巴西电商平台 Olist 的历史订单，按月比较销售额、订单量和客单价，查看不同品类和地区的销售变化。
+从 99,441 笔历史订单中核对商品、运费和支付明细，按地区追查延迟订单，再按品类分析销售变化。金额单位为巴西雷亚尔。
+
+## 订单与销售复盘
+
+直接点击表名可查看明细。下载仓库后，打开 [交互看板](review/index.html) 可按地区、品类和月份筛选、排序并导出 CSV。
+
+| 明细 | 核查结果 |
+| --- | --- |
+| [配送延迟](review/delivery.csv) | 2018 年 3 月延迟订单比 2 月多 402 笔。米纳斯吉拉斯州新增 109 笔，里约热内卢州虽有 298 笔延迟，环比少了 1 笔。 |
+| [订单对账](review/reconciliation.csv) | 96,478 笔已送达订单中，569 笔金额不符，1 笔缺支付记录。差额在 10 雷亚尔及以上的 98 笔占全部绝对差额的 77.1%。 |
+| [运费变化](review/freight.csv) | 6 月已送达订单量环比减少 650 笔，单均运费从 22.41 增至 25.56，订单运费总额增加 4,670.60。 |
+| [订单量预测](review/forecast.csv) | 逐月比较 27 个地区的预测误差。2018 年前 7 个月，沿用上月日均量的误差率为 9.36%，近三个月加权法为 9.74%。 |
+| [销售复盘](review/sales.csv) | 圣保罗州手表与礼品类销售额减少 20,503.27，买家从 230 人减至 166 人，件均价从 191.45 降至 148.22。 |
+
+对账前先按订单分别汇总商品和支付，避免多商品、多次支付互相重复计算。差额表示支付记录与商品金额加运费之差，退款和优惠需要另查结算凭证。预测使用当时已有的全部下单记录，按绝对误差总和除以实际单量计算误差率。
+
+复算使用上述公开数据。首次在仓库根目录运行 `python build.py` 建立数据库。已有 `shop.db` 可跳过建库。运行 `python review/generate.py` 重算五张表和离线看板，也可以在命令末尾指定同一数据集的数据库路径。
 
 ## 演示
 
@@ -56,4 +72,4 @@ python -X utf8 task7.py list
 
 ## 数据与参考
 
-[Olist 公开数据集](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) 经字段筛选、编号替换及汇总后用于本项目。数据及衍生数据按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 共享。月度分析参考 [Olist Weekly Business Review](https://github.com/IshithaReddy29/olist-weekly-business-review)。
+[Olist 公开数据集](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) 经字段筛选、编号替换及汇总后用于本项目。数据及衍生数据按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 共享。月度分析参考 IshithaReddy29 的《Olist Weekly Business Review》。
