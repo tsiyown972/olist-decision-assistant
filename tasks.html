@@ -54,10 +54,19 @@ let key=id+JSON.stringify(rows.map(r=>[r.id,r.status,r.events.length]));if(last=
 $('#list').replaceChildren();for(let r of rows){let b=add($('#list'),'button','',()=>{id=r.id;refresh()});b.className=r.id==id?'on':'';add(b,'em',statusMap[r.status]);add(b,'b',r.month);add(b,'div',modes[r.mode]);add(b,'small',r.id)}
 let r=d.results,keys=d.tools||Object.keys(labels).filter(k=>d.mode=='full'||(d.mode=='basic'?['sales','split'].includes(k):!['split','buyers'].includes(k)))
 let count=Object.keys(r).length;let info=$('#info');info.replaceChildren();add(info,'em',statusMap[d.status]+' · '+count+'/'+keys.length);add(info,'h2',d.month+'　'+modes[d.mode]);if(d.question){add(info,'p',d.question);add(info,'small','原计划　'+d.suggested.map(k=>labels[k]).join(' → '));add(info,'p','实际选择　'+d.tools.map(k=>labels[k]).join(' → '))}let bar=add(info,'progress','');bar.max=keys.length;bar.value=count
-add(info,'small','展开查看 MCP 参数和结果。金额原值为分，报告换算为巴西雷亚尔。')
-$('#steps').replaceChildren();keys.forEach((k,j)=>{let box=add($('#steps'),'details','');let done=k in r;add(box,'summary',(done?'✓ ':j==count&&d.status=='running'?'执行中　':'待执行　')+labels[k]+'  ·  '+k)
+add(info,'small','展开查看各步的查询条件和结果，金额单位为巴西雷亚尔。')
+$('#steps').replaceChildren();keys.forEach((k,j)=>{let box=add($('#steps'),'details','');let done=k in r;add(box,'summary',(done?'✓ ':j==count&&d.status=='running'?'执行中　':'待执行　')+labels[k])
 let a={month:d.month};if(['states','verify'].includes(k))a.category=r.categories?.[0][0];if(k=='verify')a.state=r.states?.[0][0]
-add(box,'pre','输入 '+JSON.stringify(a)+'\n'+({sales:'月份、销售额、订单数、买家数',split:'volume 为订单量贡献，ticket 为客单价贡献',buyers:'人数、上月金额、本月金额',verify:'delta 为交叉变化，verified 为核对结果'}[k]||'名称、上月金额、本月金额、变化额')+'\n'+(done?JSON.stringify(r[k],null,2):'等待执行'))})
+const money=n=>'R$ '+(n/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
+let x=r[k],out='等待执行'
+if(done){
+ if(k==='sales')out='上月 '+money(x.previous[1])+'　当月 '+money(x.current[1])+'　变化 '+money(x.delta)
+ else if(k==='split')out='订单量贡献 '+money(x.volume)+'　客单价贡献 '+money(x.ticket)
+ else if(k==='verify')out=x.state+' 州与该品类的交叉变化 '+money(x.delta)+(x.verified?'，已核对':'')
+ else if(k==='buyers')out=Object.entries(x).map(([name,[n,b,c]])=>name+' · '+n+' 人 · 变化 '+money(c-b)).join('\n')
+ else out=x.map(([name,b,c,v])=>name+'　'+money(b)+' → '+money(c)+'　变化 '+money(v)).join('\n')
+}
+add(box,'pre',[a.month,a.category,a.state].filter(Boolean).join(' · ')+'\n'+out)})
 let actions=$('#actions');actions.replaceChildren();let btn=(name,fn)=>add(actions,'button',name,fn)
 $('#preview').hidden=!d.preview;$('#preview').textContent=(d.preview||'').replace(/^# /,'')
 if(d.status=='pending')for(let op of ['approve','reject'])btn(op=='approve'?'批准并导出':'拒绝导出',()=>{target={op,id:d.id,preview:d.preview};$('#title').textContent=d.month+' · '+(op=='approve'?'确认导出报告？':'确认拒绝导出？');$('#hint').textContent=op=='approve'?'报告将保存到本机 runs 文件夹。':'任务将结束，保留分析记录。';$('textarea').value='';$('dialog').showModal()}).className=op=='approve'?'go':''

@@ -39,3 +39,8 @@ with tempfile.TemporaryDirectory(dir=t.base) as tmp:
     assert d['status']=='pending' and len(d['results'])==4
     print('PASS: MCP, restart, reconciliation, approval, reject, range, timeout recovery, three modes')
 
+
+import os
+if os.environ.get('RENDER'):
+    from online_test import check
+    check()
