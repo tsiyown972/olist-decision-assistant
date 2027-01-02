@@ -85,7 +85,6 @@ def page():
           '/research':'delivery.html','/monthly':'monthly.html'}.get(request.path,request.path[1:])
     html=Path(name).read_text('utf8')
     if request.path in ('/tasks','/explore','/research'):
-        html=html.replace('<div class="stage">','<div class="stage"><a href="/dashboard.html">返回经营看板 ↗</a>')
         html=html.replace('报告将保存到本机 runs 文件夹。','批准后即可下载报告，请及时保存。').replace("已保存到 runs/","可下载报告：")
         html=html.replace('本地数据库 · 不调用付费模型','订单数据库 · 会话任务临时保存，请及时下载').replace('本地规则生成计划','生成分析计划')
         html=html.replace('本机','当前会话')

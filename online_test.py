@@ -14,7 +14,9 @@ def check():
         html=read('/')
         token=re.search(r"'X-Session':'([0-9a-f]+)'",html)[1]
         for path in ['/tasks','/explore','/monthly','/research','/dashboard.html','/review/index.html']:
-            assert 'SESSION_TOKEN' not in read(path)
+            page=read(path)
+            assert 'SESSION_TOKEN' not in page
+            assert page.count('aria-current="page"')==1 and 'id="olist"' in page
         def post(path,**data):
             res=c.post(path,base_url=base,json=data,headers={'X-Session':token})
             assert res.status_code==200
