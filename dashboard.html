@@ -24,7 +24,7 @@ dialog{border:0;border-radius:14px;padding:24px;width:min(740px,94vw);color:inhe
 <main><header><b>Olist 电商经营分析助手</b><nav><button onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()">⛶　全屏</button><button class="primary" onclick="downloadRows()">↓　导出明细</button></nav></header><section id="view"></section></main><dialog id="detail"></dialog>
 <script>
 const $=id=>document.getElementById(id),fmt=(v,n=2)=>Number(v).toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n}),signed=v=>(v>0?'+':'')+fmt(v),colors=['#34678d','#65a997','#dfaa60','#8b86be','#90a9c2','#cfd9df'];
-let page=0,rows=[],titles=[],query='',scope='',sort=0;
+let page=Math.max(0,['','#category','#region'].indexOf(location.hash)),rows=[],titles=[],query='',scope='',sort=0;
 function menu(items,links){
 const paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 20V4M3 20H22M6 15l5-6 4 3 6-8','M3 4h18v16H3zM3 10h18M3 15h18M10 4v16','M5 3h14v18H5zM8 8h8M8 12h8M8 16h5'];
 let icon=i=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="'+paths[i%4]+'"/></svg>';
