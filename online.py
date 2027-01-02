@@ -12,7 +12,7 @@ from flask import Flask, request, session, jsonify, Response, abort
 from itsdangerous import URLSafeSerializer
 from analysis import run
 from diagnosis import respond, report
-from routing import live
+
 from metrics import db
 
 app = Flask(__name__, static_folder=None)
@@ -20,11 +20,9 @@ app.config.update(SECRET_KEY=secrets.token_hex(32), MAX_CONTENT_LENGTH=24576,
                   SESSION_COOKIE_SECURE=True, SESSION_COOKIE_HTTPONLY=True,
                   SESSION_COOKIE_SAMESITE='Lax')
 signer = URLSafeSerializer(app.secret_key, salt='question')
-key = os.getenv('DEEPSEEK_API_KEY','').strip()
-model = live(os.getenv('DEEPSEEK_MODEL','deepseek-flash'),key) if key else None
 root = Path(tempfile.mkdtemp(prefix='olist-visitors-'))
 visitors = {}
-calls = deque()
+
 traffic = deque()
 
 def module(name):
@@ -47,7 +45,7 @@ def workspace():
         w.task=module('task7')
         w.task.folder=root/sid
         w.used=deque()
-        w.budget=deque()
+
         visitors[sid]=w
     visitors[sid].last=now
     return visitors[sid]
@@ -91,7 +89,7 @@ def page():
         html=html.replace('报告将保存到本机 runs 文件夹。','批准后即可下载报告，请及时保存。').replace("已保存到 runs/","可下载报告：")
         html=html.replace('本地数据库 · 不调用付费模型','订单数据库 · 会话任务临时保存，请及时下载').replace('本地规则生成计划','生成分析计划')
         html=html.replace('本机','当前会话')
-    html=html.replace('SESSION_TOKEN',session['nonce']).replace('APP_MODE','DeepSeek 辅助分析' if model else '订单数据库问答')
+    html=html.replace('SESSION_TOKEN',session['nonce']).replace('APP_MODE','订单数据库问答')
     return Response(html,mimetype='text/html')
 
 @app.post('/ask')
@@ -122,17 +120,9 @@ def api():
         if not 0<len(q)<=180:
             raise ValueError('问题长度应在 1 至 180 字之间')
         state=signer.loads(p['context']) if p.get('context') else {}
-        def planner(ctx):
-            if not allow(w.budget,6,3600) or not allow(calls,40,86400):
-                raise RuntimeError('quota')
-            return model(ctx)
-        result=respond(q,state,run,planner if model else None)
-        fallback=result.get('fallback')
-        answer=result['text']
-        if fallback:
-            answer=answer.partition('\n')[2] or answer
-        source='模型暂不可用，已用数据库重算' if fallback else ('DeepSeek 选取分析维度 · 数据库核算' if result.get('calls') else '数据库查询')
-        return jsonify(text=answer,context=signer.dumps(result.get('state') or {}),
+        result=respond(q,state,run,None)
+        source='订单数据库' if result.get('status')=='ok' else '查询提示'
+        return jsonify(text=result['text'],context=signer.dumps(result.get('state') or {}),
                        evidence=result.get('evidence',[]),source=source,
                        status=result.get('status'),steps=result.get('steps',[]))
     except (ValueError,KeyError,TypeError) as exc:

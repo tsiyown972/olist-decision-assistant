@@ -12,22 +12,26 @@
 const $=s=>document.querySelector(s),feed=$('#feed'),initial=feed.innerHTML,input=$('input');
 let log=[],context='',busy=false,download;
 function add(parent,tag,text){let e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
-if('APP_MODE'.includes('DeepSeek'))add($('#notice'),'p','复杂问题可能将问题、指标口径和汇总结果发送至 DeepSeek。')
 for(let q of ['2018年6月哪个品类跌得最多','主要跌在哪个州','两者重叠多少','哪些州抵消了跌幅','买家变化','按天数拆解','2018年6月订单量','2018年6月延迟率','2018年3月首单签收后30天复购率'])add($('#examples'),'button',q).onclick=()=>ask(q)
+function display(s,r){
+ add(s,'pre',r.text);add(s,'small',r.source);
+ if(r.steps?.length)add(s,'p','分析步骤　'+r.steps.join(' → ')).className='hint';
+ if(r.evidence?.length){let d=add(s,'details','');add(d,'summary','查看指标口径');add(d,'pre',r.evidence.map(a=>a.join('　')).join('\n'))}
+}
+function persist(){try{sessionStorage.setItem('olistDialog',JSON.stringify(log.slice(-40)))}catch{}}
+try{let previous=JSON.parse(sessionStorage.getItem('olistDialog')||'[]');if(previous.length){log=previous;context=log.at(-1).context;feed.replaceChildren();for(let r of log){let s=add(feed,'section','');add(s,'b',r.q);display(s,r)}feed.scrollTop=feed.scrollHeight}}catch{}
 async function ask(q){
  q=q.trim();if(!q||busy)return;busy=true;$('.send').disabled=true;
  if(!log.length)feed.replaceChildren();let s=add(feed,'section','');add(s,'b',q);feed.scrollTop=feed.scrollHeight;$('#status').textContent='正在查询订单并核对结果…';
  try{let res=await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json','X-Session':'SESSION_TOKEN'},body:JSON.stringify({q,context})}),r=await res.json();
- if(r.error){add(s,'p',r.error);return}
- context=r.context;log.push({q,...r});add(s,'pre',r.text);add(s,'small',r.source);
- if(r.steps?.length)add(s,'p','分析步骤　'+r.steps.join(' → ')).className='hint';
- if(r.evidence?.length){let d=add(s,'details','');add(d,'summary','查看指标口径');add(d,'pre',r.evidence.map(a=>a.join('　')).join('\n'))}
+ if(r.error){add(s,'p',r.error);context='';return}
+ context=r.context;log.push({q,...r});persist();display(s,r);
  s.scrollIntoView({block:'nearest'})
  }catch{add(s,'p','暂时无法连接，服务启动后请重试。')}finally{busy=false;$('.send').disabled=false;$('#status').textContent=''}
 }
 $('form').onsubmit=e=>{e.preventDefault();if(!busy){ask(input.value);input.value=''}};
-$('#reset').onclick=()=>{if(!busy){log=[];context='';feed.innerHTML=initial;input.value='';$('#status').textContent=''}};
-$('#plan').onclick=()=>{let q=input.value.trim()||log.at(-1)?.q||'';sessionStorage.setItem('olistQ',q);location.href='/tasks'};
+$('#reset').onclick=()=>{if(!busy){log=[];context='';persist();feed.innerHTML=initial;input.value='';$('#status').textContent=''}};
+$('#plan').onclick=()=>{let q=input.value.trim()||log.slice().reverse().find(x=>/20\d\d[年/-]/.test(x.q))?.q||log.at(-1)?.q||'';sessionStorage.setItem('olistQ',q);location.href='/tasks'};
 $('#save').onclick=()=>{if(!log.length){$('#status').textContent='提问后可导出本次记录。';return}let s=log.map(r=>'## '+r.q+'\n\n'+r.text+'\n\n'+r.source).join('\n\n');$('textarea').value=s;if(download)URL.revokeObjectURL(download);$('#file').href=download=URL.createObjectURL(new Blob([s],{type:'text/plain'}));$('dialog').showModal()};
 $('#copy').onclick=async()=>{$('textarea').select();await navigator.clipboard.writeText($('textarea').value)};
 let q=new URLSearchParams(location.hash.slice(1)).get('q');if(q){history.replaceState(null,'','/');input.value=q.slice(0,180);input.focus()}

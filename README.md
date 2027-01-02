@@ -2,7 +2,7 @@
 
 [经营问答](https://olist-operations.onrender.com/) · [任务中心](https://olist-operations.onrender.com/tasks) · [交叉分析](https://olist-operations.onrender.com/explore) · [经营大屏](https://olist-operations.onrender.com/dashboard.html)
 
-在线版使用公开订单库。设置服务端 DEEPSEEK_API_KEY 后，复杂销售归因可由 DeepSeek 选择查询工具。数字由只读数据库计算。未设置密钥或调用失败时使用规则查询。每次最多 2 次模型请求，每会话每小时最多 6 次，单进程滚动 24 小时最多 40 次，重启后额度重置。访客任务临时保存，空闲一小时或服务重启后可能清除，请及时下载报告。
+在线版仅查询公开订单数据库，不调用模型。DeepSeek 仅供本地启动时选择。访客任务临时保存，空闲一小时或服务重启后可能清除，请及时下载报告。
 
 [经营看板](dashboard.html) · [月度指标](monthly.html) · [履约与对账](review/index.html)
 

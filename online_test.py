@@ -4,7 +4,6 @@ import time
 import online
 
 def check():
-    online.model=None
     def client():
         c=online.app.test_client()
         base='https://localhost'
@@ -41,8 +40,4 @@ def check():
     a('/jobs',op='approve',id=job['id'],preview=d['preview'])
     assert a('/jobs',op='download',id=job['id'])['md']
     assert 'md' not in b('/jobs',op='download',id=job['id'])
-    online.model=lambda ctx:({'tool':'结束'},1)
-    assert 'DeepSeek' in a('/ask',q=q)['source']
-    online.model=lambda ctx:({'tool':'不支持'},1)
-    assert '重算' in a('/ask',q=q)['source']
-    print('PASS: web pages, follow-ups, metrics, category-state check, tasks, approval, isolation, stub planner and fallback')
+    print('PASS: web pages, follow-ups, metrics, category-state check, tasks, approval, isolation')
